@@ -25,10 +25,8 @@ score well enough.
 | Fonts | Self-hosted via `@fontsource` (Press Start 2P, VT323, DM Sans) |
 | Deployment | Static frontend → GitHub Pages; backend → Docker container (Render or any Docker host) |
 
-This repo started from the official `phaser3-react-typescript` template (see
-`README.md`, `src/game/main.ts`, `src/App.tsx`) — those files are the
-original template demo and are no longer part of the real app (dead code,
-reachable only at the `/early-access` route left over from scaffolding).
+This repo started from the official `phaser3-react-typescript` template; the
+template's demo code has since been removed.
 
 ## Routing: no router, just `main.tsx`
 
@@ -60,8 +58,6 @@ Top-level routes (non-exhaustive, see `src/main.tsx`):
 
 - `src/game/playMain.ts` boots the real scene (`PlayDemo`) into a fixed
   1024×768 canvas, mounted into `#game-container` by `PlayPage.tsx`.
-  `src/game/main.ts` + `src/game/scenes/Game.ts` are the original unused
-  template scene.
 - `src/game/scenes/PlayDemo.ts` is the single large scene: the player
   avatar, room/outdoor movement, the maze, the pen, the tree house, entering
   "the online world" (a static desktop image with clickable app tiles — see

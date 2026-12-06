@@ -1,6 +1,5 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App.tsx';
 import PlayPage from './pages/PlayPage.tsx';
 import UcitelPage from './pages/UcitelPage.tsx';
 import VerejnostPage from './pages/VerejnostPage.tsx';
@@ -78,18 +77,6 @@ else if (path === '/navod')
 {
     root.render(<NavodPage />);
 }
-else if (path === '/welcome' || path === '/')
-{
-    root.render(<WelcomePage />);
-}
-else if (path === '/early-access')
-{
-    root.render(
-        <React.StrictMode>
-            <App />
-        </React.StrictMode>,
-    );
-}
 else if (path === '/zaci/postava')
 {
     root.render(<PostavaPage />);
@@ -116,9 +103,6 @@ else if (path === '/ucitel')
 }
 else
 {
-    root.render(
-        <React.StrictMode>
-            <App />
-        </React.StrictMode>,
-    );
+    // '/', '/welcome' and any unknown path land on the welcome page.
+    root.render(<WelcomePage />);
 }
