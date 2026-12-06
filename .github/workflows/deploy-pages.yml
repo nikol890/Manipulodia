@@ -26,6 +26,10 @@ jobs:
 
       - run: npm ci
 
+      - run: npm run typecheck
+
+      - run: npm run lint
+
       - run: npm run build-nolog
 
       - uses: actions/configure-pages@v5

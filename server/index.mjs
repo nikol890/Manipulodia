@@ -69,9 +69,14 @@ app.post('/api/chat', async (req, res) => {
         return res.status(400).json({ error: 'messages must be an array' });
     }
 
+    // Stop the (paid) upstream stream as soon as the browser goes away.
+    const abort = new AbortController();
+    res.on('close', () => { if (!res.writableEnded) abort.abort(); });
+
     try {
         const upstream = await fetch(`${API_BASE_URL}/chat/completions`, {
             method: 'POST',
+            signal: abort.signal,
             headers: {
                 'Content-Type': 'application/json',
                 Authorization: `Bearer ${API_KEY}`
@@ -237,8 +242,8 @@ app.delete('/api/players', (req, res) => {
     let removed = 0;
     for (const [id, p] of players) {
         if (p.trida === trida) { players.delete(id); kicked.add(id); removed++; }
-        saveState();
     }
+    if (removed) saveState();
     res.json({ removed });
 });
 

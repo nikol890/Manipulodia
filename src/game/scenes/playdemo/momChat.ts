@@ -30,6 +30,7 @@ const LINES = [
 const farewell = (gender: 'm' | 'f' | null) => `Kdybys cokoli ${gender === 'f' ? 'potřebovala' : 'potřeboval'}, jsem tady.`;
 
 // The few things she needs from the scene (the event bus and the player's gender are handed in, not imported).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- callback args are whatever the event carries
 interface Bus { emit (event: string, ...args: unknown[]): unknown; on (event: string, fn: (...args: any[]) => void): unknown }
 
 export interface MomChatHost

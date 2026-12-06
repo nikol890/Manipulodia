@@ -26,6 +26,8 @@
     "dev-nolog": "vite --config vite/config.dev.mjs",
     "build-nolog": "vite build --config vite/config.prod.mjs",
     "server": "node server/index.mjs",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
     "generate:instagram": "node scripts/generate-instagram.mjs",
     "dev:all": "concurrently -n web,api -c cyan,magenta \"npm:dev-nolog\" \"npm:server\""
   },

@@ -115,7 +115,7 @@ const CLASS_EXIT_TOOL: ChatTool = {
 };
 
 // The boys never insult anyone and never slip into English: such a reply is thrown away and requested again.
-const CLASS_BLOCKED = /(prasew*|hovadw*|debilw*|idiotw*|blbw*|whole|the|and|you|with|this|that)/i;
+const CLASS_BLOCKED = /\b(prase\w*|hovad\w*|debil\w*|idiot\w*|blb\w*|whole|the|and|you|with|this|that)\b/i;
 
 // Where Pepa sits in class.jpg (fractions of the picture).
 const PEPA = { x: 0.29, y: 0.42 };
