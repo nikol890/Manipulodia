@@ -190,15 +190,24 @@ export class StorySequence
 
     constructor (private host: StorySequenceHost)
     {
-        EventBus.on('story-dialog-answer', (text: string) => this.onAnswer(text));
+        const onDialogAnswer = (text: string) => this.onAnswer(text);
+        EventBus.on('story-dialog-answer', onDialogAnswer);
         // The on-screen "OK" button (TouchControls, mobile) has no keyboard to
         // fall back on, so it must be able to dismiss/advance a story dialog
         // itself rather than only pressing the HUD buttons PlayPage listens
         // for. Mirrors the ESC/ENTER/SPACE keyboard shortcut and the backdrop
         // click, both of which already just call advance().
-        EventBus.on('hud-enter', () => this.advance());
+        const onHudEnter = () => this.advance();
+        EventBus.on('hud-enter', onHudEnter);
         // The "Další" button of the explanation pages (the only way to move through them).
-        EventBus.on('story-dialog-next', () => { if (this.mode === 'class' && this.classStep >= 4) this.nextClassExplanation(); });
+        const onDialogNext = () => { if (this.mode === 'class' && this.classStep >= 4) this.nextClassExplanation(); };
+        EventBus.on('story-dialog-next', onDialogNext);
+        host.scene.events.once('shutdown', () =>
+        {
+            EventBus.off('story-dialog-answer', onDialogAnswer);
+            EventBus.off('hud-enter', onHudEnter);
+            EventBus.off('story-dialog-next', onDialogNext);
+        });
     }
 
     get active ()

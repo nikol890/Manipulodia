@@ -1,4 +1,3 @@
-import React from 'react';
 import ReactDOM from 'react-dom/client';
 import PlayPage from './pages/PlayPage.tsx';
 import UcitelPage from './pages/UcitelPage.tsx';

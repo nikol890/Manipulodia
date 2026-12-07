@@ -17,6 +17,14 @@ if (!API_KEY) {
 }
 
 const app = express();
+app.disable('x-powered-by');
+// Deployed behind one reverse proxy (Render / Docker host): trust its X-Forwarded-For so req.ip is the real client. TRUST_PROXY=0 turns this off.
+app.set('trust proxy', Number.parseInt(process.env.TRUST_PROXY ?? '1', 10) || false);
+app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+});
 
 // The GitHub Pages build (static, no backend of its own) calls this server cross-origin
 // as a fallback, so /api/* needs CORS headers - same-origin use (Render serving its own
@@ -37,7 +45,7 @@ app.use('/api', (req, res, next) => {
     next();
 });
 
-app.use(express.json());
+app.use(express.json({ limit: '256kb' }));
 
 app.get('/api/models', async (_req, res) => {
     let upstream;
@@ -62,7 +70,27 @@ app.get('/api/models', async (_req, res) => {
     }
 });
 
-app.post('/api/chat', async (req, res) => {
+// Per-IP fixed-window limit so one runaway client can't burn the shared AI quota. A whole class
+// often shares one school IP, hence the generous default; tune with CHAT_RATE_LIMIT_PER_MIN (0 = off).
+const CHAT_LIMIT = Number.parseInt(process.env.CHAT_RATE_LIMIT_PER_MIN ?? '600', 10);
+const chatHits = new Map(); // ip -> { count, resetAt }
+setInterval(() => {
+    const now = Date.now();
+    for (const [ip, h] of chatHits) if (h.resetAt <= now) chatHits.delete(ip);
+}, 60_000).unref();
+function chatRateLimit (req, res, next) {
+    if (!(CHAT_LIMIT > 0)) return next();
+    const now = Date.now();
+    let h = chatHits.get(req.ip);
+    if (!h || h.resetAt <= now) { h = { count: 0, resetAt: now + 60_000 }; chatHits.set(req.ip, h); }
+    if (++h.count > CHAT_LIMIT) {
+        res.setHeader('Retry-After', String(Math.ceil((h.resetAt - now) / 1000)));
+        return res.status(429).json({ error: 'Too many requests - wait a moment and try again' });
+    }
+    next();
+}
+
+app.post('/api/chat', chatRateLimit, async (req, res) => {
     const { messages, model, tools, tool_choice, verifier } = req.body || {};
 
     if (!Array.isArray(messages)) {
@@ -160,15 +188,22 @@ try {
     if (Number.isFinite(saved.nextPlayerId)) nextPlayerId = saved.nextPlayerId;
 } catch { /* no saved state yet */ }
 const CLASS_ID_RE = /^[A-Z0-9]{4,12}$/;
+// Sanity caps so a single client can't grow the in-memory state (and state.json) without bound.
+const MAX_CLASSES = 5000;
+const MAX_PLAYERS_PER_CLASS = 200;
+// Points can legitimately be negative (a trap taken costs points), maxima never are.
+const clampPoints = (v) => Math.max(-1000, Math.min(1000, v));
+const clampMax = (v) => Math.max(0, Math.min(1000, v));
 
 app.post('/api/classes', (req, res) => {
     const { id, skola, kategorie } = req.body || {};
     if (typeof id !== 'string' || !CLASS_ID_RE.test(id)) return res.status(400).json({ error: 'invalid class id' });
     if (classes.has(id)) return res.status(409).json({ error: 'class already exists' });
+    if (classes.size >= MAX_CLASSES) return res.status(503).json({ error: 'too many classes' });
     const cls = {
         id,
         skola: typeof skola === 'string' ? skola.trim().slice(0, 100) : '',
-        kategorie: typeof kategorie === 'string' ? kategorie : '',
+        kategorie: typeof kategorie === 'string' ? kategorie.slice(0, 20) : '',
         createdAt: Date.now()
     };
     classes.set(id, cls);
@@ -190,6 +225,8 @@ const sameRoom = (p, skola, kategorie, trida) =>
 app.get('/api/players', (req, res) => {
     const { skola, kategorie } = req.query;
     const trida = typeof req.query.trida === 'string' ? req.query.trida.trim().toUpperCase() : '';
+    // Never list every student of every class: the class code is what scopes the roster.
+    if (!trida) return res.status(400).json({ error: 'trida is required' });
     res.json({
         totalTasks: TOTAL_TASKS,
         players: [...players.values()].filter((p) => sameRoom(p, skola, kategorie, trida))
@@ -207,6 +244,9 @@ app.post('/api/players', (req, res) => {
     const wanted = name.trim().slice(0, 50).toLowerCase();
     if ([...players.values()].some((p) => p.trida === cls.id && p.name.toLowerCase() === wanted)) {
         return res.status(409).json({ error: 'nickname taken' });
+    }
+    if ([...players.values()].filter((p) => p.trida === cls.id).length >= MAX_PLAYERS_PER_CLASS) {
+        return res.status(409).json({ error: 'class is full' });
     }
     const now = Date.now();
     const player = {
@@ -258,16 +298,16 @@ app.patch('/api/players/:id/progress', (req, res) => {
         player.results = results.slice(0, 20).map((r) => ({
             id: str(r?.id, 30),
             title: str(r?.title, 80),
-            points: Number.isFinite(r?.points) ? r.points : 0,
-            max: Number.isFinite(r?.max) ? r.max : 0,
+            points: Number.isFinite(r?.points) ? clampPoints(r.points) : 0,
+            max: Number.isFinite(r?.max) ? clampMax(r.max) : 0,
             note: str(r?.note, 600)
         }));
     }
     if (Number.isFinite(completedTasks)) {
         player.completedTasks = Math.max(0, Math.min(TOTAL_TASKS, Math.floor(completedTasks)));
     }
-    if (Number.isFinite(score)) player.score = score;
-    if (Number.isFinite(maxScore)) player.maxScore = Math.max(0, maxScore);
+    if (Number.isFinite(score)) player.score = clampPoints(score);
+    if (Number.isFinite(maxScore)) player.maxScore = clampMax(maxScore);
     player.lastSeen = Date.now();
     saveState();
     res.json(player);
